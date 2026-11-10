@@ -1,0 +1,688 @@
+---
+title: "Final_Project"
+output: 
+  html_document:
+    toc: true 
+    toc_float: true
+    number_sections: true
+    code_folding: show
+    code_download: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r tool_install}
+required_packages <- c(
+  "tidyverse",
+  "lubridate",
+  "janitor"
+)
+
+missing_packages <- required_packages[
+  !vapply(required_packages, requireNamespace, logical(1), quietly = TRUE)
+]
+
+if (length(missing_packages) > 0) {
+  install.packages(missing_packages)
+}
+
+library(tidyverse)
+library(lubridate)
+library(janitor)
+
+# Install toRvik only if it is not already installed.
+if (!requireNamespace("toRvik", quietly = TRUE)) {
+  if (!requireNamespace("remotes", quietly = TRUE)) {
+    install.packages("remotes")
+  }
+
+  remotes::install_github("andreweatherman/toRvik")
+}
+
+library(toRvik)
+```
+
+
+```{r get_urls}
+# install.packages(c("tidyverse", "lubridate"))
+
+base_url <- paste0(
+  "https://media.githubusercontent.com/media/",
+  "KernelMcgregor/2026MMMLM/refs/heads/main/Data/"
+)
+
+tourney_results_url <- paste0(
+  base_url, "MNCAATourneyCompactResults.csv"
+)
+
+tourney_seeds_url <- paste0(
+  base_url, "MNCAATourneySeeds.csv"
+)
+
+regular_compact_url <- paste0(
+  base_url, "MRegularSeasonCompactResults.csv"
+)
+
+regular_detailed_url <- paste0(
+  base_url, "MRegularSeasonDetailedResults.csv"
+)
+
+teams_url <- paste0(
+  base_url, "MTeams.csv"
+)
+
+
+```
+
+```{r import_kaggle}
+tourney_results <- read_csv(
+  tourney_results_url,
+  show_col_types = FALSE
+)
+
+tourney_seeds <- read_csv(
+  tourney_seeds_url,
+  show_col_types = FALSE
+)
+
+# The compact-results file was not among the four CSV links you
+# originally provided. The script first checks for a local copy in
+# data/, then tries the matching GitHub URL. If neither is available,
+# it falls back to the detailed results (which begin in 2003).
+compact_file <- "data/MRegularSeasonCompactResults.csv"
+
+regular_compact <- NULL
+
+if (file.exists(compact_file)) {
+  regular_compact <- read_csv(
+    compact_file,
+    show_col_types = FALSE
+  )
+} else {
+  regular_compact <- tryCatch(
+    read_csv(regular_compact_url, show_col_types = FALSE),
+    error = function(e) {
+      warning(
+        "Could not load MRegularSeasonCompactResults.csv. ",
+        "Basic regular-season statistics will then begin in 2003. ",
+        "To extend them further back, place the compact-results ",
+        "file at data/MRegularSeasonCompactResults.csv. ",
+        "Original error: ", conditionMessage(e)
+      )
+      NULL
+    }
+  )
+}
+
+regular_detailed <- read_csv(
+  regular_detailed_url,
+  show_col_types = FALSE
+)
+
+teams <- read_csv(
+  teams_url,
+  show_col_types = FALSE
+)
+
+# Convert tournament seed strings such as "W01" or "X12a"
+# into their numeric seed value.
+tourney_seeds <- tourney_seeds |>
+  mutate(Seed = readr::parse_number(Seed))
+
+```
+
+```{r make_tournament_table}
+# Add the winning and losing teams' seeds to every tournament game.
+tournament_games <- tourney_results |>
+  left_join(
+    tourney_seeds,
+    by = c("Season", "WTeamID" = "TeamID")
+  ) |>
+  rename(WSeed = Seed) |>
+  left_join(
+    tourney_seeds,
+    by = c("Season", "LTeamID" = "TeamID")
+  ) |>
+  rename(LSeed = Seed) |>
+  mutate(
+    GameID = paste(Season, DayNum, WTeamID, LTeamID, sep = "_"),
+    SeedDifference = WSeed - LSeed,
+    PointDifference = WScore - LScore,
+
+    Round = case_when(
+      DayNum %in% 134:135 ~ "First Four",
+      DayNum %in% 136:137 ~ "Round of 64",
+      DayNum %in% 138:139 ~ "Round of 32",
+      DayNum %in% 143:144 ~ "Sweet 16",
+      DayNum %in% 145:146 ~ "Elite Eight",
+      DayNum == 152 ~ "Final Four",
+      DayNum == 154 ~ "Championship",
+      TRUE ~ "Other"
+    ),
+
+    # A game qualifies as an upset if:
+    # 1. The winning team is a 10 seed or lower (seed number >= 10), OR
+    # 2. The winning seed number is at least 5 greater than the
+    #    losing seed number.
+    IsUpset = WSeed >= 10 | SeedDifference >= 5
+  )
+
+# Add team names while retaining the numeric IDs.
+team_names_winner <- teams |>
+  select(TeamID, WinningTeam = TeamName)
+
+team_names_loser <- teams |>
+  select(TeamID, LosingTeam = TeamName)
+
+tournament_games <- tournament_games |>
+  left_join(
+    team_names_winner,
+    by = c("WTeamID" = "TeamID")
+  ) |>
+  left_join(
+    team_names_loser,
+    by = c("LTeamID" = "TeamID")
+  ) |>
+  select(
+    GameID,
+    Season,
+    DayNum,
+    Round,
+    WTeamID,
+    WinningTeam,
+    WSeed,
+    LTeamID,
+    LosingTeam,
+    LSeed,
+    WScore,
+    LScore,
+    SeedDifference,
+    PointDifference,
+    IsUpset
+  ) |>
+  arrange(desc(Season), DayNum)
+
+# Keep only games that meet your upset definition.
+upset_games <- tournament_games |>
+  filter(IsUpset)
+
+upset_games <- tournament_games |>
+  filter(IsUpset, Round != "First Four")
+
+# Save both the full tournament table and the upset-only table.
+write_csv(tournament_games, "data/tournament_games.csv")
+write_csv(upset_games, "data/upset_games.csv")
+
+```
+
+```{r regular_season_stats}
+
+# Use compact results to calculate basic statistics across the
+# full historical period available in the Kaggle data.
+#
+# Each game is converted into one row for each participating team.
+
+if (!is.null(regular_compact)) {
+
+  compact_team_games <- bind_rows(
+    regular_compact |>
+      transmute(
+        Season,
+        TeamID = WTeamID,
+        Win = 1,
+        Points = WScore,
+        PointsAllowed = LScore
+      ),
+
+    regular_compact |>
+      transmute(
+        Season,
+        TeamID = LTeamID,
+        Win = 0,
+        Points = LScore,
+        PointsAllowed = WScore
+      )
+  )
+
+} else {
+
+  # Fallback: use detailed results for the same basic statistics.
+  # This fallback only covers the seasons available in that file.
+  compact_team_games <- bind_rows(
+    regular_detailed |>
+      transmute(
+        Season,
+        TeamID = WTeamID,
+        Win = 1,
+        Points = WScore,
+        PointsAllowed = LScore
+      ),
+
+    regular_detailed |>
+      transmute(
+        Season,
+        TeamID = LTeamID,
+        Win = 0,
+        Points = LScore,
+        PointsAllowed = WScore
+      )
+  )
+}
+
+regular_stats <- compact_team_games |>
+  group_by(Season, TeamID) |>
+  summarise(
+    Wins = sum(Win),
+    Losses = n() - sum(Win),
+    Games = n(),
+    WinPct = mean(Win),
+    PPG = mean(Points),
+    PAPG = mean(PointsAllowed),
+    AvgMargin = mean(Points - PointsAllowed),
+    .groups = "drop"
+  ) |>
+  left_join(
+    teams |> select(TeamID, TeamName),
+    by = "TeamID"
+  ) |>
+  select(Season, TeamID, TeamName, everything())
+
+write_csv(regular_stats, "data/regular_stats.csv")
+
+```
+
+
+```{r detailed_box_score}
+
+# Detailed regular-season results begin in 2003.
+# This table is separate from regular_stats so that older seasons
+# are not lost just because detailed box scores are unavailable.
+
+detailed_team_games <- bind_rows(
+
+  # Winning team perspective
+  regular_detailed |>
+    transmute(
+      Season,
+      TeamID = WTeamID,
+      FGM = WFGM,
+      FGA = WFGA,
+      ThreePM = WFGM3,
+      ThreePA = WFGA3,
+      FTM = WFTM,
+      FTA = WFTA,
+      OffensiveRebounds = WOR,
+      DefensiveRebounds = WDR,
+      Assists = WAst,
+      Turnovers = WTO,
+      Steals = WStl,
+      Blocks = WBlk,
+      PersonalFouls = WPF
+    ),
+
+  # Losing team perspective
+  regular_detailed |>
+    transmute(
+      Season,
+      TeamID = LTeamID,
+      FGM = LFGM,
+      FGA = LFGA,
+      ThreePM = LFGM3,
+      ThreePA = LFGA3,
+      FTM = LFTM,
+      FTA = LFTA,
+      OffensiveRebounds = LOR,
+      DefensiveRebounds = LDR,
+      Assists = LAst,
+      Turnovers = LTO,
+      Steals = LStl,
+      Blocks = LBlk,
+      PersonalFouls = LPF
+    )
+)
+
+detailed_stats <- detailed_team_games |>
+  group_by(Season, TeamID) |>
+  summarise(
+    FG_Pct = sum(FGM, na.rm = TRUE) / sum(FGA, na.rm = TRUE),
+    ThreeP_Pct = sum(ThreePM, na.rm = TRUE) / sum(ThreePA, na.rm = TRUE),
+    FT_Pct = sum(FTM, na.rm = TRUE) / sum(FTA, na.rm = TRUE),
+    RPG = mean(OffensiveRebounds + DefensiveRebounds, na.rm = TRUE),
+    ORPG = mean(OffensiveRebounds, na.rm = TRUE),
+    DRPG = mean(DefensiveRebounds, na.rm = TRUE),
+    APG = mean(Assists, na.rm = TRUE),
+    TurnoversPerGame = mean(Turnovers, na.rm = TRUE),
+    StealsPerGame = mean(Steals, na.rm = TRUE),
+    BlocksPerGame = mean(Blocks, na.rm = TRUE),
+    FoulsPerGame = mean(PersonalFouls, na.rm = TRUE),
+    .groups = "drop"
+  ) |>
+  left_join(
+    teams |> select(TeamID, TeamName),
+    by = "TeamID"
+  ) |>
+  select(Season, TeamID, TeamName, everything())
+
+write_csv(detailed_stats, "data/detailed_stats.csv")
+
+
+```
+
+```{r advanced_stats}
+
+#---------2024,25,26 currently missing--------------
+
+# Pull one season at a time. If a season fails, the script warns
+# and continues instead of stopping the entire project.
+#
+# bart_factors() contains adjusted efficiency and Four Factors.
+# bart_ratings() contains Barthag, adjusted ratings, and SOS fields.
+
+torvik_years <- 2008:2026
+
+pull_torvik_season <- function(year, function_name) {
+
+  message(
+    "Pulling ", function_name,
+    " for season ", year, "..."
+  )
+
+  tryCatch({
+
+    torvik_function <- get(
+      function_name,
+      envir = asNamespace("toRvik")
+    )
+
+    result <- torvik_function(year = year) |>
+      as_tibble() |>
+      mutate(Season = as.integer(year))
+
+    result
+
+  }, error = function(e) {
+
+    warning(
+      "Could not retrieve ", function_name,
+      " for ", year, ": ", conditionMessage(e)
+    )
+
+    tibble()
+  })
+}
+
+# Four Factors and adjusted team performance.
+advanced_stats_raw <- map_dfr(
+  torvik_years,
+  pull_torvik_season,
+  function_name = "bart_factors"
+)
+
+# Overall ratings and strength-of-schedule measurements.
+team_ratings_raw <- map_dfr(
+  torvik_years,
+  pull_torvik_season,
+  function_name = "bart_ratings"
+)
+
+```
+
+```{r match_names_to_id}
+# Torvik uses team names, while Kaggle uses numeric TeamIDs.
+# First try a normalized exact-name match. Some names may still
+# need manual matching, so the script creates a crosswalk template.
+
+normalize_team_name <- function(x) {
+  x |>
+    str_to_lower() |>
+    str_replace_all("&", "and") |>
+    str_replace_all("[^a-z0-9]", "")
+}
+
+kaggle_team_lookup <- teams |>
+  transmute(
+    TeamID,
+    KaggleTeamName = TeamName,
+    TeamKey = normalize_team_name(TeamName)
+  )
+
+# Collect all unique Torvik team names returned by either function.
+torvik_names <- bind_rows(
+  if ("team" %in% names(advanced_stats_raw)) {
+    advanced_stats_raw |> select(team)
+  } else {
+    tibble(team = character())
+  },
+  if ("team" %in% names(team_ratings_raw)) {
+    team_ratings_raw |> select(team)
+  } else {
+    tibble(team = character())
+  }
+) |>
+  filter(!is.na(team)) |>
+  distinct(team) |>
+  mutate(TeamKey = normalize_team_name(team))
+
+# Automatic matches based on normalized names.
+automatic_crosswalk <- torvik_names |>
+  left_join(
+    kaggle_team_lookup,
+    by = "TeamKey"
+  ) |>
+  transmute(
+    TorvikTeam = team,
+    TeamID
+  )
+
+# Create a manual crosswalk file the first time the script runs.
+# If some names do not match automatically, fill in their TeamID
+# values in this CSV and rerun the script.
+crosswalk_file <- "data/torvik_team_crosswalk.csv"
+
+if (!file.exists(crosswalk_file)) {
+
+  crosswalk_template <- automatic_crosswalk |>
+    filter(is.na(TeamID)) |>
+    mutate(TeamID = NA_integer_)
+
+  write_csv(crosswalk_template, crosswalk_file)
+
+  message(
+    "Created ", crosswalk_file,
+    ". Fill in TeamID for unmatched Torvik names, then rerun ",
+    "the script to apply those manual matches."
+  )
+}
+
+manual_crosswalk <- read_csv(
+  crosswalk_file,
+  col_types = cols(
+    TorvikTeam = col_character(),
+    TeamID = col_integer()
+  ),
+  show_col_types = FALSE
+) |>
+  filter(!is.na(TeamID))
+
+# Manual mappings take priority over automatic mappings.
+torvik_crosswalk <- automatic_crosswalk |>
+  select(TorvikTeam, AutomaticTeamID = TeamID) |>
+  left_join(
+    manual_crosswalk,
+    by = "TorvikTeam"
+  ) |>
+  mutate(
+    TeamID = coalesce(TeamID, AutomaticTeamID)
+  ) |>
+  select(TorvikTeam, TeamID) |>
+  distinct(TorvikTeam, .keep_all = TRUE)
+
+# Add Kaggle IDs to the Torvik data. If every request failed,
+# create empty tables with the key columns so the rest of the
+# script can still finish and save the Kaggle-based datasets.
+if ("team" %in% names(advanced_stats_raw)) {
+  advanced_stats <- advanced_stats_raw |>
+    left_join(
+      torvik_crosswalk,
+      by = c("team" = "TorvikTeam")
+    ) |>
+    rename(TorvikTeam = team)
+} else {
+  advanced_stats <- tibble(
+    Season = integer(),
+    TeamID = integer(),
+    TorvikTeam = character()
+  )
+}
+
+if ("team" %in% names(team_ratings_raw)) {
+  team_ratings <- team_ratings_raw |>
+    left_join(
+      torvik_crosswalk,
+      by = c("team" = "TorvikTeam")
+    ) |>
+    rename(TorvikTeam = team)
+} else {
+  team_ratings <- tibble(
+    Season = integer(),
+    TeamID = integer(),
+    TorvikTeam = character()
+  )
+}
+
+# Save unmatched names so you can inspect and fix them.
+unmatched_torvik_teams <- torvik_crosswalk |>
+  filter(is.na(TeamID)) |>
+  arrange(TorvikTeam)
+
+write_csv(
+  unmatched_torvik_teams,
+  "data/torvik_unmatched_teams.csv"
+)
+
+write_csv(advanced_stats, "data/advanced_stats.csv")
+write_csv(team_ratings, "data/team_ratings.csv")
+```
+
+```{r roster_travel_templates}
+
+# These are templates only. They are not populated with invented
+# values. Add sourced data when you decide which sources to use.
+
+roster_template_file <- "data/roster_stats_template.csv"
+
+if (!file.exists(roster_template_file)) {
+  roster_template <- tibble(
+    Season = integer(),
+    TeamID = integer(),
+    Continuity = double(),
+    ReturningMinutesPct = double(),
+    AveragePlayerAge = double(),
+    ReturningPlayers = integer()
+  )
+
+  write_csv(roster_template, roster_template_file)
+}
+
+# Travel is game-specific, so use GameID + TeamID as the key.
+travel_template_file <- "data/travel_stats_template.csv"
+
+if (!file.exists(travel_template_file)) {
+  travel_template <- tibble(
+    GameID = character(),
+    Season = integer(),
+    DayNum = integer(),
+    TeamID = integer(),
+    Venue = character(),
+    TravelDistanceMiles = double()
+  )
+
+  write_csv(travel_template, travel_template_file)
+}
+```
+
+```{r analysis_WL_stats}
+
+# Prefix statistic columns with W_ or L_ so the winner's and
+# loser's values remain distinguishable after joining.
+
+prefix_team_stats <- function(data, prefix, id_name) {
+
+  data |>
+    rename_with(
+      ~ paste0(prefix, .x),
+      -c(Season, TeamID)
+    ) |>
+    rename(!!id_name := TeamID)
+}
+
+# Regular-season statistics for winning teams.
+winner_regular <- prefix_team_stats(
+  regular_stats,
+  prefix = "W_",
+  id_name = "WTeamID"
+)
+
+# Regular-season statistics for losing teams.
+loser_regular <- prefix_team_stats(
+  regular_stats,
+  prefix = "L_",
+  id_name = "LTeamID"
+)
+
+upset_analysis <- upset_games |>
+  left_join(
+    winner_regular,
+    by = c("Season", "WTeamID")
+  ) |>
+  left_join(
+    loser_regular,
+    by = c("Season", "LTeamID")
+  )
+
+# Add Torvik advanced statistics where a TeamID match exists.
+# These joins will naturally leave NA values for seasons before
+# Torvik coverage and for team names that still need mapping.
+
+if (nrow(advanced_stats) > 0) {
+
+  winner_advanced <- prefix_team_stats(
+    advanced_stats |> filter(!is.na(TeamID)),
+    prefix = "W_Adv_",
+    id_name = "WTeamID"
+  )
+
+  loser_advanced <- prefix_team_stats(
+    advanced_stats |> filter(!is.na(TeamID)),
+    prefix = "L_Adv_",
+    id_name = "LTeamID"
+  )
+
+  upset_analysis <- upset_analysis |>
+    left_join(
+      winner_advanced,
+      by = c("Season", "WTeamID")
+    ) |>
+    left_join(
+      loser_advanced,
+      by = c("Season", "LTeamID")
+    )
+}
+
+# Save the combined analysis table.
+write_csv(upset_analysis, "data/upset_analysis.csv")
+
+```
+
+```{r quality_checks}
+
+```
+
+
+
+
+
+
+

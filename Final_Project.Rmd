@@ -20,17 +20,15 @@ dir.create("data/torvik_cache", showWarnings = FALSE, recursive = TRUE)
 ```{r project_settings}
 # ---- Settings you may want to change ----
 
-# Upset definition. A game is an upset when the winner is a WORSE seed
-# than the loser (by at least upset_min_gap seeds) AND either:
-#   - the winner is seed upset_min_winner_seed or worse, OR
-#   - the seed gap is at least upset_big_gap.
-# The original rule had no "winner must be the worse seed" check, so it
-# also flagged games like a 12 seed beating a 13 seed.
-upset_min_gap         <- 1
-upset_min_winner_seed <- 10
-upset_big_gap         <- 5
+# Upset definition. A game is an upset when the winner is a worse (higher
+# numbered) seed than the loser by at least upset_min_gap seeds, for example
+# a 6 beating a 1 or a 7 beating a 2 (gap of 5). The First Four is excluded
+# later, in upset_games.
+upset_min_gap <- 5
 
-# Torvik seasons to pull.
+# Torvik seasons to pull. bart_ratings() currently returns a 404 for 2024-2026
+# (those files are not in the toRvik-data repo). They are logged as FAILED and
+# skipped; leave the range as is so they are picked up if the repo is updated.
 torvik_years <- 2008:2026
 
 # Set to TRUE to ignore cached Torvik downloads and pull everything again.
@@ -189,10 +187,9 @@ tournament_games <- tourney_results |>
       TRUE ~ "Other"
     ),
 
-    # FIX: the winner must be the numerically WORSE seed. Settings for
-    # the rule are in the project_settings chunk.
-    IsUpset = SeedDifference >= upset_min_gap &
-      (WSeed >= upset_min_winner_seed | SeedDifference >= upset_big_gap)
+    # SeedDifference = WSeed - LSeed, so it is positive only when the winner
+    # was the worse seed. The threshold is set in the project_settings chunk.
+    IsUpset = SeedDifference >= upset_min_gap
   )
 
 # Add team names while retaining the numeric IDs.
@@ -321,6 +318,9 @@ write_csv(regular_stats, "data/regular_stats.csv")
 # Detailed regular-season results begin in 2003.
 # This table is separate from regular_stats so that older seasons
 # are not lost just because detailed box scores are unavailable.
+#
+# Each game becomes one row per team. The Opp_ columns hold the OTHER team's
+# numbers from the same game; they are needed for the defensive Four Factors.
 
 detailed_team_games <- bind_rows(
 
@@ -341,7 +341,14 @@ detailed_team_games <- bind_rows(
       Turnovers = WTO,
       Steals = WStl,
       Blocks = WBlk,
-      PersonalFouls = WPF
+      PersonalFouls = WPF,
+      Opp_FGM = LFGM,
+      Opp_FGA = LFGA,
+      Opp_ThreePM = LFGM3,
+      Opp_FTA = LFTA,
+      Opp_OffensiveRebounds = LOR,
+      Opp_DefensiveRebounds = LDR,
+      Opp_Turnovers = LTO
     ),
 
   # Losing team perspective
@@ -361,10 +368,27 @@ detailed_team_games <- bind_rows(
       Turnovers = LTO,
       Steals = LStl,
       Blocks = LBlk,
-      PersonalFouls = LPF
+      PersonalFouls = LPF,
+      Opp_FGM = WFGM,
+      Opp_FGA = WFGA,
+      Opp_ThreePM = WFGM3,
+      Opp_FTA = WFTA,
+      Opp_OffensiveRebounds = WOR,
+      Opp_DefensiveRebounds = WDR,
+      Opp_Turnovers = WTO
     )
 )
 
+# The FF_ columns are the Four Factors, computed from season totals:
+#   eFG%      = (FGM + 0.5 * 3PM) / FGA
+#   TOV%      = TO / (FGA - OR + TO + 0.44 * FTA)     (turnovers per possession)
+#   ORB%      = OR / (OR + opponent DR)
+#   FT rate   = FTA / FGA
+# FF_Opp_ columns are the same measures for the opponent (defense), so lower
+# is better for FF_Opp_eFG_Pct and FF_Opp_FT_Rate, and higher is better for
+# FF_Opp_TOV_Pct. FF_Opp_ORB_Pct is the share of rebounds opponents grab on
+# their own misses, so lower is better.
+# These are raw season values, NOT adjusted for opponent strength.
 detailed_stats <- detailed_team_games |>
   group_by(Season, TeamID) |>
   summarise(
@@ -379,6 +403,24 @@ detailed_stats <- detailed_team_games |>
     StealsPerGame = mean(Steals, na.rm = TRUE),
     BlocksPerGame = mean(Blocks, na.rm = TRUE),
     FoulsPerGame = mean(PersonalFouls, na.rm = TRUE),
+
+    FF_eFG_Pct = (sum(FGM, na.rm = TRUE) + 0.5 * sum(ThreePM, na.rm = TRUE)) /
+      sum(FGA, na.rm = TRUE),
+    FF_TOV_Pct = sum(Turnovers, na.rm = TRUE) /
+      (sum(FGA, na.rm = TRUE) - sum(OffensiveRebounds, na.rm = TRUE) +
+         sum(Turnovers, na.rm = TRUE) + 0.44 * sum(FTA, na.rm = TRUE)),
+    FF_ORB_Pct = sum(OffensiveRebounds, na.rm = TRUE) /
+      (sum(OffensiveRebounds, na.rm = TRUE) + sum(Opp_DefensiveRebounds, na.rm = TRUE)),
+    FF_FT_Rate = sum(FTA, na.rm = TRUE) / sum(FGA, na.rm = TRUE),
+
+    FF_Opp_eFG_Pct = (sum(Opp_FGM, na.rm = TRUE) + 0.5 * sum(Opp_ThreePM, na.rm = TRUE)) /
+      sum(Opp_FGA, na.rm = TRUE),
+    FF_Opp_TOV_Pct = sum(Opp_Turnovers, na.rm = TRUE) /
+      (sum(Opp_FGA, na.rm = TRUE) - sum(Opp_OffensiveRebounds, na.rm = TRUE) +
+         sum(Opp_Turnovers, na.rm = TRUE) + 0.44 * sum(Opp_FTA, na.rm = TRUE)),
+    FF_Opp_ORB_Pct = sum(Opp_OffensiveRebounds, na.rm = TRUE) /
+      (sum(Opp_OffensiveRebounds, na.rm = TRUE) + sum(DefensiveRebounds, na.rm = TRUE)),
+    FF_Opp_FT_Rate = sum(Opp_FTA, na.rm = TRUE) / sum(Opp_FGA, na.rm = TRUE),
     .groups = "drop"
   ) |>
   left_join(
@@ -396,8 +438,10 @@ write_csv(detailed_stats, "data/detailed_stats.csv")
 # silently: every success, cache hit and failure (with the actual error
 # message) is recorded in torvik_pull_log and printed below.
 #
-# bart_factors() contains adjusted efficiency and Four Factors.
-# bart_ratings() contains Barthag, adjusted ratings, and SOS fields.
+# Only bart_ratings() is pulled: Barthag, adjusted offense/defense/tempo and
+# strength-of-schedule fields. bart_factors() was removed because it returned
+# 0 rows for every season; the Four Factors are now computed from the Kaggle
+# box scores in the detailed_box_score chunk instead.
 #
 # Successful pulls are cached in data/torvik_cache so reruns do not hit
 # the site again. Failed pulls are never cached.
@@ -476,15 +520,11 @@ pull_all_seasons <- function(function_name) {
   )
 }
 
-# Four Factors and adjusted team performance.
-factors_pull <- pull_all_seasons("bart_factors")
-
 # Overall ratings and strength-of-schedule measurements.
 ratings_pull <- pull_all_seasons("bart_ratings")
 
-advanced_stats_raw <- factors_pull$data
-team_ratings_raw   <- ratings_pull$data
-torvik_pull_log    <- bind_rows(factors_pull$log, ratings_pull$log)
+team_ratings_raw <- ratings_pull$data
+torvik_pull_log  <- ratings_pull$log
 
 # Summary of what worked, then the exact errors for anything that failed.
 print(count(torvik_pull_log, function_name, status))
@@ -653,7 +693,7 @@ kaggle_team_lookup <- teams |>
   ) |>
   distinct(TeamKey, .keep_all = TRUE)
 
-# Collect all unique Torvik team names returned by either function.
+# Collect all unique Torvik team names from the ratings pull.
 get_team_names <- function(df) {
   if ("team" %in% names(df)) {
     df |> select(team)
@@ -662,10 +702,7 @@ get_team_names <- function(df) {
   }
 }
 
-torvik_names <- bind_rows(
-  get_team_names(advanced_stats_raw),
-  get_team_names(team_ratings_raw)
-) |>
+torvik_names <- get_team_names(team_ratings_raw) |>
   filter(!is.na(team)) |>
   distinct(team) |>
   mutate(TeamKey = normalize_team_name(team))
@@ -718,8 +755,7 @@ attach_kaggle_id <- function(raw, label) {
     rename(TorvikTeam = team)
 }
 
-advanced_stats <- attach_kaggle_id(advanced_stats_raw, "advanced_stats")
-team_ratings   <- attach_kaggle_id(team_ratings_raw, "team_ratings")
+team_ratings <- attach_kaggle_id(team_ratings_raw, "team_ratings")
 
 # Save the full crosswalk and any names that are still unmatched.
 unmatched_torvik_teams <- torvik_crosswalk |>
@@ -747,7 +783,6 @@ write_if_not_empty <- function(df, path) {
   }
 }
 
-write_if_not_empty(advanced_stats, "data/advanced_stats.csv")
 write_if_not_empty(team_ratings, "data/team_ratings.csv")
 ```
 
@@ -851,18 +886,8 @@ if (!is.null(ratings_for_join)) {
   message("No Torvik ratings available to join.")
 }
 
-# FIX: the silent nrow() > 0 guard now tells you when it skips a join.
-advanced_for_join <- prep_torvik(advanced_stats)
-
-if (!is.null(advanced_for_join)) {
-  upset_analysis <- upset_analysis |>
-    add_team_stats(advanced_for_join, "W_Adv_", "L_Adv_")
-} else {
-  message(
-    "advanced_stats is empty, so no Four Factors columns were added. ",
-    "Fix the bart_factors pulls first (see torvik_failures)."
-  )
-}
+# The Four Factors (FF_ columns) are part of detailed_stats, so they were
+# already joined above as W_Det_FF_* and L_Det_FF_*.
 
 # Save the combined analysis table.
 write_csv(upset_analysis, "data/upset_analysis.csv")
@@ -932,13 +957,6 @@ cat("Seasons in team_ratings:",
       "none"
     }, "\n")
 
-cat("Seasons in advanced_stats:",
-    if (nrow(advanced_stats) > 0) {
-      paste(sort(unique(advanced_stats$Season)), collapse = ", ")
-    } else {
-      "none"
-    }, "\n")
-
 if (nrow(team_ratings) > 0) {
   cat("team_ratings rows with no TeamID:",
       sum(is.na(team_ratings$TeamID)), "of", nrow(team_ratings), "\n")
@@ -947,46 +965,496 @@ if (nrow(team_ratings) > 0) {
 cat("Unmatched Torvik team names:", nrow(unmatched_torvik_teams), "\n")
 ```
 
-```{r game_sites}
-type_site = ellmer::type_object(
-  round_group = ellmer::type_string(
-    "Which rounds were played here: 'First Four', 'First and second rounds', 'Regionals', or 'Final Four'"
-  ),
-  venue = ellmer::type_string("Arena or stadium name"),
-  city  = ellmer::type_string("City"),
-  state = ellmer::type_string("Two-letter state abbreviation"),
-  region = ellmer::type_string("Region name, only if stated", required = FALSE),
-  dates  = ellmer::type_string("Dates exactly as written", required = FALSE)
-)
-type_sites = ellmer::type_array(items = type_site)
+# Travel: team campus locations
 
-extract_sites <- function(season) {
-  url <- paste0(
-    "https://en.wikipedia.org/wiki/", season,
-    "_NCAA_Division_I_men%27s_basketball_tournament"
+Every team's travel starts at its campus. Kaggle has no locations, so this
+section (1) scrapes Wikipedia's list of Division I schools, (2) matches each
+Kaggle team to a school, using an exact match first and an OpenAI structured
+match restricted to the scraped list for the rest, and (3) geocodes each
+campus, using the Google Geocoding API when `GOOGLE_MAPS_API_KEY` is set and
+otherwise the free Nominatim (OpenStreetMap) service. A final chunk adds
+straight-line and OSRM driving distance for any table of origin/destination
+coordinates. Set your contact email in `nominatim_user_agent` before running.
+
+```{r team_location_settings}
+location_first_season <- 2010   # tournament seasons with known game cities
+llm_model <- "gpt-5.6-luna"     # same model string used for the site extraction
+geocode_cache_file    <- "data/geocode_cache.csv"
+llm_match_cache_file  <- "data/team_location_llm_matches.csv"
+route_cache_file      <- "data/route_cache.csv"
+
+# "auto" uses Google when GOOGLE_MAPS_API_KEY is set, otherwise Nominatim
+# (OpenStreetMap, free, no key). Set to "google" or "nominatim" to force one.
+geocode_provider <- "auto"
+
+# Nominatim's usage policy requires an identifying user agent. Put your own
+# contact (for example your Miami email) here before running.
+nominatim_user_agent <- "ISA401 final project (your_email@miamioh.edu)"
+```
+
+```{r scrape_institutions}
+# Wikipedia's current list of Division I schools (name, city, state).
+wiki_url <- "https://en.wikipedia.org/wiki/List_of_NCAA_Division_I_institutions"
+
+clean_wiki_text <- function(x) {
+  x |>
+    str_remove_all("\\[[^\\]]*\\]") |>   # footnote markers such as [a]
+    str_squish()
+}
+
+state_to_abbr <- function(x) {
+  x <- str_squish(x)
+  out <- if_else(nchar(x) == 2, x, state.abb[match(x, state.name)])
+  out <- if_else(x %in% c("District of Columbia", "Washington, D.C."), "DC", out)
+  coalesce(out, x)
+}
+
+wiki_tables <- rvest::read_html(wiki_url) |>
+  rvest::html_elements("table.wikitable") |>
+  rvest::html_table()
+
+# Keep the tables that look like the school list. Column names have varied
+# between revisions of the page, so clean them and look for the ones we need.
+institutions <- wiki_tables |>
+  map(janitor::clean_names) |>
+  keep(~ all(c("school", "city", "state") %in% names(.x))) |>
+  map(~ mutate(.x, across(everything(), as.character))) |>
+  bind_rows()
+
+if (!"common_name" %in% names(institutions)) {
+  institutions$common_name <- NA_character_
+}
+
+institutions <- institutions |>
+  select(school, common_name, city, state) |>
+  mutate(across(everything(), clean_wiki_text)) |>
+  filter(!is.na(city), city != "", !is.na(state), state != "") |>
+  distinct(school, .keep_all = TRUE) |>
+  mutate(
+    state = state_to_abbr(state),
+    school_id = row_number()
   )
 
-  txt <- rvest::read_html(url) |>
-    rvest::html_element("#mw-content-text") |>
-    rvest::html_text2()
+if (nrow(institutions) < 300) {
+  stop(
+    "Only ", nrow(institutions), " institutions were parsed (about 360 ",
+    "expected). The page layout may have changed; check wiki_tables."
+  )
+}
 
-  # Keep only the sites passage so you pay for ~2,000 characters, not the whole article.
-  start <- stringr::str_locate(txt, "(?i)sites (that )?(were )?selected")[1, "start"]
-  if (is.na(start)) return(NULL)
-  passage <- stringr::str_sub(txt, start, start + 2500)
+cat("Institutions scraped:", nrow(institutions), "\n")
+```
+
+```{r match_teams_to_schools}
+# Teams that played in the tournament in the seasons we can map.
+needed_teams <- tournament_games |>
+  filter(Season >= location_first_season) |>
+  pivot_longer(c(WTeamID, LTeamID), values_to = "TeamID") |>
+  distinct(TeamID) |>
+  left_join(teams |> select(TeamID, KaggleName = TeamName), by = "TeamID")
+
+# Step 1: exact match on the normalised school or common name. "Kansas St"
+# is expanded to "Kansas State" first. Names that match more than one
+# school are left for step 2.
+school_keys <- institutions |>
+  select(school_id, school, common_name) |>
+  pivot_longer(c(school, common_name), names_to = "name_type", values_to = "name") |>
+  filter(!is.na(name), name != "") |>
+  mutate(key = normalize_team_name(name)) |>
+  distinct(school_id, key)
+
+auto_matches <- needed_teams |>
+  mutate(key = normalize_team_name(str_replace(KaggleName, "\\sSt$", " State"))) |>
+  inner_join(school_keys, by = "key") |>
+  group_by(TeamID) |>
+  filter(n_distinct(school_id) == 1) |>
+  slice(1) |>
+  ungroup() |>
+  transmute(TeamID, auto_school_id = school_id)
+
+remaining <- needed_teams |> anti_join(auto_matches, by = "TeamID")
+
+cat("Exact matches:", nrow(auto_matches),
+    "| left for the LLM:", nrow(remaining), "\n")
+
+# Step 2: the model may only choose from the scraped list, by id, so it
+# cannot invent a school. Every answer is checked against the list and the
+# whole table is printed below for review.
+type_match <- ellmer::type_object(
+  kaggle_team = ellmer::type_string("The Kaggle team name exactly as given"),
+  school_id = ellmer::type_integer(
+    "The id of the matching school from the candidate list. Use only ids that appear in the list.",
+    required = FALSE
+  ),
+  confidence = ellmer::type_string("One of: high, medium, low"),
+  note = ellmer::type_string("Short reason, and mention any doubt", required = FALSE)
+)
+type_matches <- ellmer::type_array(items = type_match)
+
+candidate_text <- institutions |>
+  transmute(line = paste0(
+    school_id, ": ", coalesce(na_if(common_name, ""), school),
+    " (", school, ", ", city, ", ", state, ")"
+  )) |>
+  pull(line) |>
+  paste(collapse = "\n")
+
+match_with_llm <- function(kaggle_names) {
 
   chat <- ellmer::chat_openai(
-    model = "gpt-5.6-luna",   # same model string you used in class
+    model = llm_model,
     system_prompt = paste(
-      "Extract tournament sites using ONLY the text provided.",
-      "Do not use outside knowledge. Leave a field empty if it is not stated."
+      "Each input is an abbreviated NCAA men's basketball team name from Kaggle",
+      "(for example 'S Illinois' or 'St Mary's CA'). Match each one to the school",
+      "it refers to, choosing ONLY from the candidate list and returning that",
+      "school's id. If no candidate fits, leave school_id empty.",
+      "Set confidence to low when you are unsure."
     )
   )
 
-  chat$chat_structured(passage, type = type_sites) |>
-    dplyr::mutate(Season = season, .before = 1)
+  prompt <- paste0(
+    "Kaggle team names (one per line):\n",
+    paste(kaggle_names, collapse = "\n"),
+    "\n\nCandidate schools (id: name (full name, city, state)):\n",
+    candidate_text
+  )
+
+  chat$chat_structured(prompt, type = type_matches) |> as_tibble()
 }
 
-sites_2019 <- extract_sites(2019)
+llm_cache <- if (file.exists(llm_match_cache_file)) {
+  read_csv(llm_match_cache_file, show_col_types = FALSE)
+} else {
+  tibble(
+    kaggle_team = character(), school_id = integer(),
+    confidence = character(), note = character()
+  )
+}
+
+todo_names <- setdiff(remaining$KaggleName, llm_cache$kaggle_team)
+
+if (length(todo_names) > 0) {
+  new_matches <- todo_names |>
+    split(ceiling(seq_along(todo_names) / 40)) |>
+    map_dfr(match_with_llm)
+
+  llm_cache <- bind_rows(llm_cache, new_matches) |>
+    distinct(kaggle_team, .keep_all = TRUE)
+
+  write_csv(llm_cache, llm_match_cache_file)
+}
+
+team_locations <- needed_teams |>
+  left_join(auto_matches, by = "TeamID") |>
+  left_join(
+    llm_cache |>
+      rename(KaggleName = kaggle_team, llm_school_id = school_id,
+             llm_confidence = confidence, llm_note = note),
+    by = "KaggleName"
+  ) |>
+  mutate(
+    llm_school_id = if_else(
+      llm_school_id %in% institutions$school_id, llm_school_id, NA_integer_
+    ),
+    school_id = coalesce(auto_school_id, llm_school_id),
+    MatchMethod = case_when(
+      !is.na(auto_school_id) ~ "automatic",
+      !is.na(llm_school_id)  ~ "llm",
+      TRUE                   ~ "unmatched"
+    ),
+    Confidence = if_else(MatchMethod == "automatic", "exact", llm_confidence)
+  ) |>
+  left_join(
+    institutions |>
+      select(school_id, School = school, City = city, State = state),
+    by = "school_id"
+  ) |>
+  add_count(school_id, name = "n_teams_same_school") |>
+  mutate(
+    DuplicateSchool = !is.na(school_id) & n_teams_same_school > 1,
+    NeedsReview = is.na(School) | DuplicateSchool |
+      (MatchMethod == "llm" & coalesce(Confidence, "low") != "high")
+  )
+
+# Check every model-chosen match by eye: the model picked these.
+print(
+  team_locations |>
+    filter(MatchMethod != "automatic") |>
+    select(KaggleName, School, City, State, Confidence, llm_note, NeedsReview),
+  n = Inf, width = Inf
+)
 ```
 
+```{r geocode_campuses}
+# Geocoding with two interchangeable providers and a disk cache, so each
+# address is requested once. geocode_addresses() is reused for the tournament
+# venues later.
+#   google    - Google Geocoding API (needs GOOGLE_MAPS_API_KEY and billing)
+#   nominatim - OpenStreetMap, free, about 1 request per second
+google_key <- Sys.getenv("GOOGLE_MAPS_API_KEY")
+
+active_geocoder <- case_when(
+  geocode_provider != "auto" ~ geocode_provider,
+  google_key != ""           ~ "google",
+  TRUE                       ~ "nominatim"
+)
+message("Geocoding provider: ", active_geocoder)
+
+na_geocode <- function(status) {
+  tibble(lat = NA_real_, lng = NA_real_, formatted_address = NA_character_,
+         status = status)
+}
+
+geocode_google <- function(address) {
+  resp <- httr2::request("https://maps.googleapis.com/maps/api/geocode/json") |>
+    httr2::req_url_query(address = address, components = "country:US", key = google_key) |>
+    httr2::req_retry(max_tries = 3) |>
+    httr2::req_perform() |>
+    httr2::resp_body_json()
+
+  if (!identical(resp$status, "OK")) return(na_geocode(resp$status))
+
+  top <- resp$results[[1]]
+  tibble(
+    lat = top$geometry$location$lat,
+    lng = top$geometry$location$lng,
+    formatted_address = top$formatted_address,
+    status = "OK"
+  )
+}
+
+geocode_nominatim <- function(address) {
+  Sys.sleep(1.1)  # the public server allows at most 1 request per second
+
+  resp <- httr2::request("https://nominatim.openstreetmap.org/search") |>
+    httr2::req_user_agent(nominatim_user_agent) |>
+    httr2::req_url_query(
+      q = address, format = "jsonv2", limit = 1, countrycodes = "us"
+    ) |>
+    httr2::req_retry(max_tries = 3) |>
+    httr2::req_perform() |>
+    httr2::resp_body_json()
+
+  if (length(resp) == 0) return(na_geocode("ZERO_RESULTS"))
+
+  tibble(
+    lat = as.numeric(resp[[1]]$lat),
+    lng = as.numeric(resp[[1]]$lon),
+    formatted_address = resp[[1]]$display_name,
+    status = "OK"
+  )
+}
+
+geocode_one <- function(address) {
+  tryCatch(
+    if (active_geocoder == "google") geocode_google(address) else geocode_nominatim(address),
+    error = function(e) na_geocode(paste("ERROR:", conditionMessage(e)))
+  )
+}
+
+# Geocode a vector of addresses. Cached by (provider, address). Real answers
+# (OK or ZERO_RESULTS) are cached; errors are retried on the next run.
+geocode_lookup <- function(addresses, cache_file = geocode_cache_file) {
+
+  empty_cache <- tibble(
+    provider = character(), address = character(), lat = numeric(),
+    lng = numeric(), formatted_address = character(), status = character()
+  )
+
+  cache <- if (file.exists(cache_file)) {
+    read_csv(cache_file, show_col_types = FALSE,
+             col_types = cols(.default = col_character(),
+                              lat = col_double(), lng = col_double()))
+  } else {
+    empty_cache
+  }
+
+  done <- cache$address[cache$provider == active_geocoder]
+  todo <- setdiff(unique(na.omit(addresses)), done)
+
+  new <- empty_cache
+  if (length(todo) > 0) {
+    message("Geocoding ", length(todo), " new address(es) with ", active_geocoder)
+    new <- map_dfr(
+      todo,
+      \(a) bind_cols(tibble(provider = active_geocoder, address = a), geocode_one(a))
+    )
+
+    cache <- bind_rows(cache, filter(new, status %in% c("OK", "ZERO_RESULTS")))
+    write_csv(cache, cache_file)
+
+    errors <- filter(new, !status %in% c("OK", "ZERO_RESULTS"))
+    if (nrow(errors) > 0) {
+      warning(nrow(errors), " address(es) failed, e.g. ", errors$status[1])
+    }
+  }
+
+  lookup <- bind_rows(cache, filter(new, !status %in% c("OK", "ZERO_RESULTS"))) |>
+    filter(provider == active_geocoder) |>
+    distinct(address, .keep_all = TRUE)
+
+  tibble(address = addresses) |>
+    left_join(select(lookup, -provider), by = "address")
+}
+
+# Geocode `addresses`; anything that fails is retried with `fallback`
+# (for example just "City, State"). `precision` records which one was used.
+geocode_addresses <- function(addresses, fallback = NULL) {
+  first <- geocode_lookup(addresses) |> mutate(precision = "address")
+
+  if (!is.null(fallback)) {
+    failed <- is.na(first$lat)
+    if (any(failed)) {
+      second <- geocode_lookup(fallback[failed]) |> mutate(precision = "city only")
+      first[failed, ] <- second |> mutate(address = addresses[failed])
+    }
+  }
+
+  first |> mutate(precision = if_else(is.na(lat), NA_character_, precision))
+}
+
+state_in_address <- function(formatted_address, state_abb) {
+  full <- state.name[match(state_abb, state.abb)]
+  full <- if_else(state_abb == "DC", "District of Columbia", full)
+  str_detect(coalesce(formatted_address, ""), paste0("\\b", state_abb, "\\b")) |
+    map2_lgl(coalesce(formatted_address, ""), coalesce(full, "~~none~~"),
+             ~ str_detect(.x, fixed(.y)))
+}
+
+haversine_miles <- function(lat1, lng1, lat2, lng2) {
+  to_rad <- pi / 180
+  a <- sin((lat2 - lat1) * to_rad / 2)^2 +
+    cos(lat1 * to_rad) * cos(lat2 * to_rad) * sin((lng2 - lng1) * to_rad / 2)^2
+  3958.8 * 2 * asin(pmin(1, sqrt(a)))
+}
+
+team_locations <- team_locations |>
+  mutate(
+    address = if_else(is.na(School), NA_character_, paste0(School, ", ", City, ", ", State)),
+    fallback_address = if_else(is.na(School), NA_character_, paste0(City, ", ", State))
+  )
+
+geocoded <- geocode_addresses(team_locations$address, team_locations$fallback_address)
+
+team_locations <- team_locations |>
+  mutate(
+    lat = geocoded$lat,
+    lng = geocoded$lng,
+    formatted_address = geocoded$formatted_address,
+    GeocodePrecision = geocoded$precision,
+    # Sanity checks: the result must be inside the US and in the right state.
+    geocode_ok = !is.na(lat) &
+      between(lat, 18, 72) & between(lng, -180, -65) &
+      state_in_address(formatted_address, State)
+  ) |>
+  select(
+    TeamID, KaggleName, School, City, State, MatchMethod, Confidence,
+    NeedsReview, address, lat, lng, GeocodePrecision, geocode_ok
+  )
+
+write_csv(team_locations, "data/team_locations.csv")
+
+cat("Teams:", nrow(team_locations),
+    "| matched:", sum(team_locations$MatchMethod != "unmatched"),
+    "| geocoded OK:", sum(team_locations$geocode_ok),
+    "| city-only fallback:", sum(team_locations$GeocodePrecision == "city only", na.rm = TRUE),
+    "| need review:", sum(team_locations$NeedsReview), "\n")
+
+print(
+  team_locations |> filter(NeedsReview | !geocode_ok) |>
+    select(KaggleName, School, City, State, MatchMethod, Confidence,
+           GeocodePrecision, geocode_ok),
+  n = Inf, width = Inf
+)
+```
+
+```{r travel_measures}
+# Straight-line miles (haversine) plus driving miles and minutes from the
+# OSRM public routing server (free, no key). Teams usually fly long trips, so
+# treat straight-line distance as the main measure and driving as the
+# API-based extra.
+#
+# The public OSRM server is a demo for light use, so calls are paced and every
+# route is cached. Pairs with no road connection come back NA.
+
+osrm_route <- function(lat1, lng1, lat2, lng2) {
+  Sys.sleep(0.4)
+  url <- sprintf(
+    "https://router.project-osrm.org/route/v1/driving/%.5f,%.5f;%.5f,%.5f",
+    lng1, lat1, lng2, lat2
+  )
+
+  tryCatch({
+    resp <- httr2::request(url) |>
+      httr2::req_url_query(overview = "false") |>
+      httr2::req_retry(max_tries = 3) |>
+      httr2::req_perform() |>
+      httr2::resp_body_json()
+
+    if (!identical(resp$code, "Ok")) {
+      return(tibble(DrivingMiles = NA_real_, DrivingMinutes = NA_real_, route_status = resp$code))
+    }
+
+    tibble(
+      DrivingMiles = resp$routes[[1]]$distance / 1609.344,   # metres to miles
+      DrivingMinutes = resp$routes[[1]]$duration / 60,       # seconds to minutes
+      route_status = "Ok"
+    )
+  }, error = function(e) {
+    tibble(DrivingMiles = NA_real_, DrivingMinutes = NA_real_,
+           route_status = paste("ERROR:", conditionMessage(e)))
+  })
+}
+
+# `pairs` needs columns origin_lat, origin_lng, dest_lat, dest_lng (one row per
+# trip, for example one row per team per game). Returns the same rows plus
+# StraightLineMiles, DrivingMiles, DrivingMinutes and route_status.
+add_travel_measures <- function(pairs, driving = TRUE, cache_file = route_cache_file) {
+
+  pairs <- pairs |>
+    mutate(
+      route_key = sprintf("%.4f,%.4f;%.4f,%.4f", origin_lat, origin_lng, dest_lat, dest_lng),
+      StraightLineMiles = haversine_miles(origin_lat, origin_lng, dest_lat, dest_lng)
+    )
+
+  if (!driving) return(select(pairs, -route_key))
+
+  cache <- if (file.exists(cache_file)) {
+    read_csv(cache_file, show_col_types = FALSE,
+             col_types = cols(route_key = col_character(), route_status = col_character(),
+                              .default = col_double()))
+  } else {
+    tibble(route_key = character(), DrivingMiles = numeric(),
+           DrivingMinutes = numeric(), route_status = character())
+  }
+
+  todo <- pairs |>
+    filter(!is.na(origin_lat), !is.na(dest_lat), !route_key %in% cache$route_key) |>
+    distinct(route_key, origin_lat, origin_lng, dest_lat, dest_lng)
+
+  if (nrow(todo) > 0) {
+    message("Requesting ", nrow(todo), " new route(s) from OSRM")
+    new <- todo |>
+      mutate(res = pmap(list(origin_lat, origin_lng, dest_lat, dest_lng), osrm_route)) |>
+      select(route_key, res) |>
+      unnest(res)
+
+    # Only definitive answers are cached; temporary errors are retried later.
+    cache <- bind_rows(cache, filter(new, !str_starts(route_status, "ERROR")))
+    write_csv(cache, cache_file)
+  }
+
+  pairs |>
+    left_join(distinct(cache, route_key, .keep_all = TRUE), by = "route_key") |>
+    select(-route_key)
+}
+
+# This chunk does nothing until a table named travel_pairs exists. It will be
+# built once tournament venues are geocoded and linked to games.
+if (exists("travel_pairs")) {
+  travel_pairs <- add_travel_measures(travel_pairs)
+  print(summary(travel_pairs[c("StraightLineMiles", "DrivingMiles", "DrivingMinutes")]))
+} else {
+  message("travel_pairs not built yet; add_travel_measures() is ready to use.")
+}
+```

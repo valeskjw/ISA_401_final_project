@@ -1,0 +1,19 @@
+concept,articles,articles_mentioning,share_of_articles,total_mentions,mentions_per_10k_words,outlets_mentioning,stat_to_test
+offense,45,39,0.8666666666666667,381,55.00613585504944,10,"PPG, FF_eFG_Pct, adj_o"
+defense,45,39,0.8666666666666667,265,38.258860896556705,9,"FF_Opp_eFG_Pct, adj_d, StealsPerGame, BlocksPerGame"
+three_point_shooting,45,37,0.8222222222222222,220,31.762073197141415,10,ThreeP_Pct (detailed_stats.csv)
+upsets_underdogs,45,34,0.7555555555555555,218,31.473327077167397,10,topic marker only
+efficiency_metrics,45,31,0.6888888888888889,174,25.12091243773912,8,"barthag, adj_o, adj_d (Torvik)"
+coaching,45,30,0.6666666666666666,117,16.891648018479753,9,YearsAtSchool (coach_stats.csv)
+rebounding,45,29,0.6444444444444445,147,21.222839818089945,8,"FF_ORB_Pct, ORPG, RPG"
+guard_play,45,28,0.6222222222222222,121,17.469140258427778,8,not in data (needs positions or roster data)
+experience,45,28,0.6222222222222222,76,10.972352559012487,9,roster age not sourced yet
+turnovers,45,27,0.6,89,12.849202338843572,7,"FF_TOV_Pct, FF_Opp_TOV_Pct"
+star_power,45,26,0.5777777777777777,64,9.23987583916841,8,not in data
+injuries,45,25,0.5555555555555556,53,7.651772179311341,10,not in data
+size_length,45,22,0.4888888888888889,68,9.817368079116436,7,"BlocksPerGame, RPG (rough proxies)"
+depth,45,22,0.4888888888888889,53,7.651772179311341,8,not in data (needs player minutes)
+pace_tempo,45,22,0.4888888888888889,40,5.774922399480257,8,"adj_t (Torvik, 2008-2023)"
+free_throws,45,20,0.4444444444444444,30,4.331191799610193,8,"FT_Pct, FF_FT_Rate"
+hot_momentum,45,18,0.4,36,5.197430159532232,9,Last10WinPct (form_schedule_stats.csv)
+schedule_strength,45,6,0.13333333333333333,14,2.02122283981809,4,"SOS, RPI (form_schedule_stats.csv)"

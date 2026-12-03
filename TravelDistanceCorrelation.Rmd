@@ -10,6 +10,7 @@ knitr::opts_chunk$set(echo = TRUE)
 ```
 
 ## Average Travel Distance
+(Not useful, only uses upset data)
 
 ```{r}
  library(tidyverse)
@@ -115,6 +116,7 @@ summary(model)
 
 
 ## Travel Distance Between Winner and Loser
+(Not useful, only uses upset data)
 
 ```{r}
 game_travel %>%
@@ -127,6 +129,7 @@ game_travel %>%
 
 
 ## Upsets When Favorite Travels Further
+(Not useful, only uses upset data)
 
 ```{r}
 travel_wide <- travel_stats %>%

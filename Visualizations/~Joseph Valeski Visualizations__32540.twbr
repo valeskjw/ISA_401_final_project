@@ -1198,6 +1198,9 @@
       <style>
         <style-rule element='mark'>
           <encoding attr='color' field='[none:evidence:nk]' type='palette'>
+            <map to='#000000'>
+              <bucket>&quot;None (q 0.20 or more)&quot;</bucket>
+            </map>
             <map to='#0f13f2'>
               <bucket>&quot;Significant (q &lt; 0.05)&quot;</bucket>
             </map>
@@ -1206,9 +1209,6 @@
             </map>
             <map to='#9ea5b7'>
               <bucket>&quot;Weak (q 0.05 to 0.20)&quot;</bucket>
-            </map>
-            <map to='#ff0004'>
-              <bucket>&quot;None (q 0.20 or more)&quot;</bucket>
             </map>
           </encoding>
         </style-rule>
@@ -5906,6 +5906,7 @@
               <style-rule element='mark'>
                 <format attr='mark-labels-cull' value='true' />
                 <format attr='mark-labels-show' value='false' />
+                <format attr='mark-color' value='#f28e2b' />
               </style-rule>
             </style>
           </pane>
@@ -5970,7 +5971,7 @@
     </worksheet>
   </worksheets>
   <windows saved-dpi-scale-factor='1.25' source-height='193'>
-    <window class='worksheet' name='Stats ranked by significance (seed-gap controlled, BH-corrected)'>
+    <window class='worksheet' maximized='true' name='Stats ranked by significance (seed-gap controlled, BH-corrected)'>
       <cards>
         <edge name='left'>
           <strip size='160'>
@@ -6049,7 +6050,7 @@
       </cards>
       <simple-id uuid='{CF62A1D3-87F2-4307-985C-CFD4D5F60391}' />
     </window>
-    <window class='worksheet' maximized='true' name='PPG Chart'>
+    <window class='worksheet' name='PPG Chart'>
       <cards>
         <edge name='left'>
           <strip size='160'>

@@ -347,7 +347,38 @@ expert_vs_data <- concepts |>
 write_csv(expert_vs_data, file.path(data_dir, "expert_concepts_significance.csv"))
 expert_vs_data |> select(concept_label, share_of_articles, q_best, significant, best_stat)
 ```
+```{r conferences}
+# Conference for every team in every season. A team's conference can change from
+# year to year, so the join uses Season + TeamID.
+kaggle_url <- "https://media.githubusercontent.com/media/KernelMcgregor/2026MMMLM/refs/heads/main/Data/"
 
+get_conf_file <- function(name) {
+  path <- file.path(data_dir, "kaggle", name)
+  if (file.exists(path)) return(read_csv(path, show_col_types = FALSE))
+  dir.create(file.path(data_dir, "kaggle"), showWarnings = FALSE)
+  df <- read_csv(paste0(kaggle_url, name), show_col_types = FALSE)
+  write_csv(df, path)
+  df
+}
+
+team_conf <- get_conf_file("MTeamConferences.csv") |>
+  left_join(get_conf_file("Conferences.csv"), by = "ConfAbbrev") |>
+  select(Season, TeamID, Conf = ConfAbbrev, ConfName = Description)
+
+stopifnot(!anyDuplicated(team_conf[c("Season", "TeamID")]))
+
+game_conf <- games_wide |>
+  select(GameID, Season, UID, FID) |>
+  left_join(team_conf, by = c("Season", "UID" = "TeamID")) |>
+  rename(UnderdogConf = Conf, UnderdogConfName = ConfName) |>
+  left_join(team_conf, by = c("Season", "FID" = "TeamID")) |>
+  rename(FavoriteConf = Conf, FavoriteConfName = ConfName) |>
+  select(GameID, UnderdogConf, UnderdogConfName, FavoriteConf, FavoriteConfName)
+
+stopifnot(nrow(game_conf) == nrow(games_wide), !anyDuplicated(game_conf$GameID))
+cat("Games with no underdog conference:", sum(is.na(game_conf$UnderdogConf)),
+    "| no favorite conference:", sum(is.na(game_conf$FavoriteConf)), "\n")
+```
 
 # Final dataset: one row per underdog game
 
@@ -355,10 +386,11 @@ expert_vs_data |> select(concept_label, share_of_articles, q_best, significant, 
 game_info <- tournament_games |>
   select(GameID, Round, DayNum, WinningTeam, WSeed, LosingTeam, LSeed)
 
-stopifnot(!anyDuplicated(game_info$GameID))   # a repeated GameID would duplicate games below
+stopifnot(!anyDuplicated(game_info$GameID))
 
 final_dataset <- games_wide |>
   left_join(game_info, by = "GameID") |>
+  left_join(game_conf, by = "GameID") |>
   mutate(
     UnderdogName = if_else(UnderdogWon == 1, WinningTeam, LosingTeam),
     FavoriteName = if_else(UnderdogWon == 1, LosingTeam,  WinningTeam),
@@ -367,10 +399,10 @@ final_dataset <- games_wide |>
     Outcome      = if_else(UnderdogWon == 1, "Upset win", "Upset loss")
   ) |>
   select(GameID, Season, Round, DayNum, UnderdogName, FavoriteName, USeed, FSeed,
+         UnderdogConf, UnderdogConfName, FavoriteConf, FavoriteConfName,
          SeedGap, UnderdogWon, Outcome, UID, FID,
          starts_with("U_"), starts_with("F_"), starts_with("D_"))
 
-# The join must not change the number of games
 stopifnot(nrow(final_dataset) == nrow(games_wide), !anyDuplicated(final_dataset$GameID))
 
 write_csv(final_dataset, file.path(data_dir, "final_dataset.csv"))

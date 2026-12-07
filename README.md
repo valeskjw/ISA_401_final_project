@@ -14,9 +14,9 @@ ISA 401 Final Project, Fall 2026, Team 5, Section B
 
 | Member | What I built | Portfolio project entry |
 |---|---|---|
-| [Joseph Valeski] | [Visualizations (Expert Topics, Expert Topics with Significance, PPG, barthag, Strength of schedule, injuries, stat coverage, upsets by conference, Top2Avg, StarBPM), Markdowns (StatSignificance, 01Basketballstats, travel data, other school stats, Player Stats, season stats, expert advice, Final_Project)] | [https://USERNAME.github.io/portfolio/#...] |
-| [Dominic Sanchez] | [Visualizations (Upset Rates by Seed, Recent Winning Percentage, Upset Rate by Three Point Percentage, Upset Rates by Steals per Game)] | [https://github.com/dsanchez8306/business_intelligence] |
-| [Nick Begany] | [Markdowns (Upsets by year, Travel distance correlation, Upsets by school size, Bench depth) Visualizations (Upset rate by school size, Upset rate by bench depth)] | [https://github.com/nbegany/portfolio] |
+| Joseph Valeski | Visualizations (Expert Topics, Expert Topics with Significance, PPG, barthag, Strength of schedule, injuries, stat coverage, upsets by conference, Top2Avg, StarBPM), Markdowns (StatSignificance, 01Basketballstats, travel data, other school stats, Player Stats, season stats, expert advice, Final_Project) | [https://USERNAME.github.io/portfolio/#...] |
+| Dominic Sanchez | Visualizations (Upset Rates by Seed, Recent Winning Percentage, Upset Rate by Three Point Percentage, Upset Rates by Steals per Game)] | [https://github.com/dsanchez8306/business_intelligenc] |
+| Nick Begany | Markdowns (Upsets by year, Travel distance correlation, Upsets by school size, Bench depth) Visualizations (Upset rate by school size, Upset rate by bench depth) | [https://github.com/nbegany/portfolio] |
 
 Each member adds this project to their own portfolio site, in their own words, with a link back to this repository and the dashboard, and updates the Skills section of their portfolio and of their business_intelligence README with skills they used in this project.
 

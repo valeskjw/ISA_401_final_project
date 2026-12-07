@@ -1,6 +1,6 @@
 # What Makes a March Madness Underdog Win? Predictors of NCAA Tournament Upsets
 
-ISA 401 Final Project, Fall 2026, Team [number], Section [A or B]
+ISA 401 Final Project, Fall 2026, Team 5, Section B
 
 ## Submission
 

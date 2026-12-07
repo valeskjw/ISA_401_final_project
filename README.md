@@ -7,16 +7,16 @@ ISA 401 Final Project, Fall 2026, Team [number], Section [A or B]
 | Item | Link |
 |---|---|
 | Dashboard (Tableau Public or Power BI) | [link] |
-| Recorded technical presentation (YouTube, unlisted) | [link] |
-| This repository | [link] |
+| Recorded technical presentation (YouTube, unlisted) | [https://youtu.be/NSbE_yQh5X0] |
+| This repository | [https://github.com/valeskjw/ISA_401_final_project] |
 
 ## Team
 
 | Member | What I built | Portfolio project entry |
 |---|---|---|
-| [First Last] | [for example: the API pulls and the merge] | [https://USERNAME.github.io/portfolio/#...] |
-| [First Last] | [ ] | [ ] |
-| [First Last] | [ ] | [ ] |
+| [Joseph Valeski] | [for example: the API pulls and the merge] | [https://USERNAME.github.io/portfolio/#...] |
+| [Dominic Sanchez] | [Visualizations (Upset Rates by Seed, Recent Winning Percentage, Upset Rate by Three Point Percentage, Upset Rates by Steals per Game)] | [https://github.com/dsanchez8306/business_intelligence] |
+| [Nick Begany] | [ ] | [ ] |
 
 Each member adds this project to their own portfolio site, in their own words, with a link back to this repository and the dashboard, and updates the Skills section of their portfolio and of their business_intelligence README with skills they used in this project.
 
@@ -57,16 +57,6 @@ Raw downloads and cached pulls stay in `data/kaggle/`, `data/torvik_cache/` and 
 ## How to Reproduce
 
 R version: [4.x.x]. Packages: `tidyverse`, `lubridate`, `janitor`, `toRvik`, `cbbdata`, `rvest`, `httr2`, `ellmer`. Each file has a setup chunk that installs what it needs.
-
-API keys: create a `.Renviron` file in this folder with these names (values are your own, and the file is never committed):
-
-```
-CBD_USER=
-CBD_PW=
-COLLEGE_SCORECARD_API_KEY=
-GEOAPIFY_API_KEY=
-OPENAI_API_KEY=
-```
 
 `CBD_USER` and `CBD_PW` come from a free `cbbdata` account, the Scorecard key is free from https://api.data.gov/signup/, and the Geoapify key is free. Without `GEOAPIFY_API_KEY` the travel file falls back to OpenStreetMap's Nominatim (no key, but slower).
 

@@ -6,7 +6,7 @@ ISA 401 Final Project, Fall 2026, Team 5, Section B
 
 | Item | Link |
 |---|---|
-| Dashboard (Tableau Public or Power BI) | [link] |
+| Dashboard (Tableau Public or Power BI) | [https://public.tableau.com/app/profile/dominic.sanchez3536/viz/MarchMadnessUpsetsStoryboard/WhatmakesanNCAAtournamentunderdogwin] |
 | Recorded technical presentation (YouTube, unlisted) | [https://youtu.be/NSbE_yQh5X0] |
 | This repository | [https://github.com/valeskjw/ISA_401_final_project] |
 

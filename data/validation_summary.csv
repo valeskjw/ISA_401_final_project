@@ -1,0 +1,10 @@
+Rule,RowsBreakingRule
+GameID is unique,0
+Seeds are between 1 and 16,0
+Seed gap is 5 or more and equals USeed - FSeed,0
+UnderdogWon is 0 or 1 and agrees with Outcome,0
+Underdog and favorite are different teams,0
+Underdog has the worse seed,0
+Season is 1985 to 2025 and not 2020,0
+Percentages are between 0 and 1,0
+Miles and missing minutes are not negative,0

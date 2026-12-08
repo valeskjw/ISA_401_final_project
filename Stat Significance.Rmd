@@ -348,22 +348,33 @@ write_csv(expert_vs_data, file.path(data_dir, "expert_concepts_significance.csv"
 expert_vs_data |> select(concept_label, share_of_articles, q_best, significant, best_stat)
 ```
 ```{r conferences}
-# Conference for every team in every season. A team's conference can change from
-# year to year, so the join uses Season + TeamID.
-kaggle_url <- "https://media.githubusercontent.com/media/KernelMcgregor/2026MMMLM/refs/heads/main/Data/"
+# Conference for every team in every season, built from the Kaggle conference
+# tournament games already saved in data/kaggle (available 2001 to 2025).
+conf_games <- read_csv(file.path(data_dir, "kaggle", "MConferenceTourneyGames.csv"),
+                       show_col_types = FALSE)
 
-get_conf_file <- function(name) {
-  path <- file.path(data_dir, "kaggle", name)
-  if (file.exists(path)) return(read_csv(path, show_col_types = FALSE))
-  dir.create(file.path(data_dir, "kaggle"), showWarnings = FALSE)
-  df <- read_csv(paste0(kaggle_url, name), show_col_types = FALSE)
-  write_csv(df, path)
-  df
-}
+conf_names <- c(
+  a_sun = "ASUN", a_ten = "Atlantic 10", aac = "American", acc = "ACC", aec = "America East",
+  big_east = "Big East", big_sky = "Big Sky", big_south = "Big South", big_ten = "Big Ten",
+  big_twelve = "Big 12", big_west = "Big West", caa = "CAA", cusa = "Conference USA",
+  gwc = "Great West", horizon = "Horizon", ivy = "Ivy", maac = "MAAC", mac = "MAC",
+  meac = "MEAC", mid_cont = "Summit", mvc = "Missouri Valley", mw_coll = "Mountain West (coll.)",
+  mwc = "Mountain West", nec = "Northeast", ovc = "Ohio Valley", pac_ten = "Pac-12",
+  pac_twelve = "Pac-12", patriot = "Patriot", sec = "SEC", southern = "Southern",
+  southland = "Southland", summit = "Summit", sun_belt = "Sun Belt", swac = "SWAC",
+  wac = "WAC", wcc = "WCC")
 
-team_conf <- get_conf_file("MTeamConferences.csv") |>
-  left_join(get_conf_file("Conferences.csv"), by = "ConfAbbrev") |>
-  select(Season, TeamID, Conf = ConfAbbrev, ConfName = Description)
+team_conf <- bind_rows(
+  conf_games |> select(Season, TeamID = WTeamID, Conf = ConfAbbrev),
+  conf_games |> select(Season, TeamID = LTeamID, Conf = ConfAbbrev)) |>
+  distinct(Season, TeamID, .keep_all = TRUE) |>
+  complete(Season = min(Season):max(Season), TeamID) |>
+  arrange(TeamID, Season) |>
+  group_by(TeamID) |>
+  fill(Conf, .direction = "downup") |>      # nearest season fills gaps
+  ungroup() |>
+  filter(!is.na(Conf)) |>
+  mutate(ConfName = unname(conf_names[Conf]))
 
 stopifnot(!anyDuplicated(team_conf[c("Season", "TeamID")]))
 
@@ -433,4 +444,63 @@ stat_coverage |>
   arrange(pct_coverage) |>
   select(Category, column, pct_coverage, n_null, q_bh) |>
   print(n = 15)
+```
+
+# Validation: rows that break each rule
+
+```{r validation}
+library(tidyverse)
+
+# Each rule returns the rows that BREAK it (an empty result means the rule holds).
+pct_cols <- c("WinPct", "FG_Pct", "ThreeP_Pct", "FT_Pct", "Last10WinPct", "Last10OppWinPct",
+              "OWP", "OOWP", "AcceptanceRate", "GraduationRate150", "Top5MinShare",
+              "Top7MinShare", "BenchMinShare", "StarMinShare", "FF_eFG_Pct", "FF_TOV_Pct",
+              "FF_ORB_Pct", "FF_Opp_eFG_Pct", "FF_Opp_TOV_Pct", "FF_Opp_ORB_Pct")
+pct_cols <- paste0(rep(c("U_", "F_"), each = length(pct_cols)), pct_cols)
+pct_cols <- intersect(pct_cols, names(final_dataset))
+nonneg_cols <- intersect(c("U_StraightLineMiles", "F_StraightLineMiles",
+                           "U_MissingMinutes", "F_MissingMinutes",
+                           "U_MissingPlayers", "F_MissingPlayers"), names(final_dataset))
+
+bad <- function(rule, rows) {
+  rows |> transmute(Rule = rule, GameID, Season, UnderdogName, FavoriteName, USeed, FSeed,
+                    SeedGap, UnderdogWon, Outcome)
+}
+
+violations <- bind_rows(
+  bad("GameID is unique",
+      final_dataset |> group_by(GameID) |> filter(n() > 1) |> ungroup()),
+  bad("Seeds are between 1 and 16",
+      final_dataset |> filter(is.na(USeed) | is.na(FSeed) | USeed < 1 | USeed > 16 | FSeed < 1 | FSeed > 16)),
+  bad("Seed gap is 5 or more and equals USeed - FSeed",
+      final_dataset |> filter(is.na(SeedGap) | SeedGap < 5 | SeedGap != USeed - FSeed)),
+  bad("UnderdogWon is 0 or 1 and agrees with Outcome",
+      final_dataset |> filter(!UnderdogWon %in% c(0, 1) |
+                              (UnderdogWon == 1) != (Outcome == "Upset win"))),
+  bad("Underdog and favorite are different teams",
+      final_dataset |> filter(UID == FID | UnderdogName == FavoriteName)),
+  bad("Underdog has the worse seed",
+      final_dataset |> filter(USeed <= FSeed)),
+  bad("Season is 1985 to 2025 and not 2020",
+      final_dataset |> filter(Season < 1985 | Season > 2025 | Season == 2020)),
+  bad("Percentages are between 0 and 1",
+      final_dataset |> filter(if_any(all_of(pct_cols), ~ !is.na(.x) & (.x < 0 | .x > 1)))),
+  bad("Miles and missing minutes are not negative",
+      final_dataset |> filter(if_any(all_of(nonneg_cols), ~ !is.na(.x) & .x < 0)))
+)
+
+# One summary line per rule, including rules that nobody breaks
+rule_names <- c("GameID is unique", "Seeds are between 1 and 16",
+                "Seed gap is 5 or more and equals USeed - FSeed",
+                "UnderdogWon is 0 or 1 and agrees with Outcome",
+                "Underdog and favorite are different teams", "Underdog has the worse seed",
+                "Season is 1985 to 2025 and not 2020", "Percentages are between 0 and 1",
+                "Miles and missing minutes are not negative")
+validation_summary <- tibble(Rule = rule_names) |>
+  left_join(count(violations, Rule, name = "RowsBreakingRule"), by = "Rule") |>
+  mutate(RowsBreakingRule = replace_na(RowsBreakingRule, 0L))
+
+validation_summary                       # shows in the knitted file
+write_csv(validation_summary, file.path(data_dir, "validation_summary.csv"))
+write_csv(violations,         file.path(data_dir, "validation_violations.csv"))
 ```

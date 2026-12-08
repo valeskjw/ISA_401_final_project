@@ -6,7 +6,7 @@ ISA 401 Final Project, Fall 2026, Team 5, Section B
 
 | Item | Link |
 |---|---|
-| Dashboard (Tableau Public or Power BI) | [link] |
+| Dashboard (Tableau Public or Power BI) | [https://public.tableau.com/app/profile/dominic.sanchez3536/viz/MarchMadnessUpsetsStoryboard/WhatmakesanNCAAtournamentunderdogwin] |
 | Recorded technical presentation (YouTube, unlisted) | [https://youtu.be/NSbE_yQh5X0] |
 | This repository | [https://github.com/valeskjw/ISA_401_final_project] |
 
@@ -14,8 +14,8 @@ ISA 401 Final Project, Fall 2026, Team 5, Section B
 
 | Member | What I built | Portfolio project entry |
 |---|---|---|
-| [Joseph Valeski] | [for example: the API pulls and the merge] | [https://USERNAME.github.io/portfolio/#...] |
-| [Dominic Sanchez] | [Visualizations (Upset Rates by Seed, Recent Winning Percentage, Upset Rate by Three Point Percentage, Upset Rates by Steals per Game)] | [https://github.com/dsanchez8306/business_intelligence] |
+| Joseph Valeski | Visualizations (Expert Topics, Expert Topics with Significance, PPG, barthag, Strength of schedule, injuries, stat coverage, upsets by conference, Top2Avg, StarBPM), Markdowns (StatSignificance, 01Basketballstats, travel data, other school stats, Player Stats, season stats, expert advice, Final_Project) | [https://github.com/valeskjw/portfolio/tree/main/projects/ISA_401_final_project] |
+| [Dominic Sanchez] | [Visualizations (Upset Rates by Seed, Recent Winning Percentage, Upset Rate by Three Point Percentage, Upset Rates by Steals per Game)] | [https://dsanchez8306.github.io/portfolio/] |
 | [Nick Begany] | [Markdowns (Upsets by year, Travel distance correlation, Upsets by school size, Bench depth) Visualizations (Upset rate by school size, Upset rate by bench depth)] | [https://github.com/nbegany/portfolio] |
 
 Each member adds this project to their own portfolio site, in their own words, with a link back to this repository and the dashboard, and updates the Skills section of their portfolio and of their business_intelligence README with skills they used in this project.
@@ -32,41 +32,58 @@ At least three real-world sources, collected with at least two methods (web scra
 
 | Source | Link | Method | One row is | Code |
 |---|---|---|---|---|
-| Kaggle March Machine Learning Mania 2026 (tournament results, seeds, regular-season box scores, coaches) | https://www.kaggle.com/competitions/march-machine-learning-mania-2026/data | CSV download (GitHub-hosted copy) | one game, or one team in one game | `01 Basketball Stats.Rmd`, `form_schedule_stats.Rmd`, `02_coach_chunk.Rmd` |
+| Kaggle March Machine Learning Mania 2026 (tournament results, seeds, regular-season box scores, coaches) | https://www.kaggle.com/competitions/march-machine-learning-mania-2026/data | CSV download (GitHub-hosted copy) | one game, or one team in one game | `01 Basketball Stats.Rmd`, `season stats.Rmd`, `other school stats.Rmd` |
 | Bart Torvik team ratings (barthag, adjusted offense, defense and tempo, strength of schedule) | https://github.com/andreweatherman/toRvik | R package (`toRvik`) | one team in one season | `01 Basketball Stats.Rmd` |
-| Player statistics and player game logs | https://github.com/andreweatherman/cbbdata | R package and API (`cbbdata`, free account) | one player in one season, or one player in one game | `player_stats.Rmd` |
-| College Scorecard (acceptance rate, school characteristics) | https://api.data.gov/ed/collegescorecard/v1/schools | REST API (`httr2`) | one school | `school_stats.Rmd` |
-| Wikipedia (tournament pages by year, list of Division I schools) | https://en.wikipedia.org/wiki/NCAA_Division_I_men%27s_basketball_tournament | Web scraping (`rvest`) | one tournament site, or one school | `02_venue_travel_chunks.Rmd`, `02 Other Stats.Rmd` |
-| Geoapify geocoding and OSRM routing | https://www.geoapify.com / https://project-osrm.org | REST API (`httr2`) | one address, or one route | `02 Other Stats.Rmd` |
-| Tournament and bracket articles (CBS Sports, Sports Illustrated, Bleacher Report, The Ringer, Fox Sports) | listed in `data/expert_articles.csv` | Web scraping (`rvest`) | one article | `expert_keywords.Rmd` |
-| OpenAI model through `ellmer` (structured output) | https://ellmer.tidyverse.org | LLM extraction from text | one passage or one school name | `02_venue_travel_chunks.Rmd`, `school_stats.Rmd` |
+| Player statistics and player game logs | https://github.com/andreweatherman/cbbdata | R package and API (`cbbdata`, free account) | one player in one season, or one player in one game | `Player Stats.Rmd` |
+| College Scorecard (acceptance rate, school characteristics) | https://api.data.gov/ed/collegescorecard/v1/schools | REST API (`httr2`) | one school | `other school stats.Rmd` |
+| Wikipedia (tournament pages by year, list of Division I schools) | https://en.wikipedia.org/wiki/NCAA_Division_I_men%27s_basketball_tournament | Web scraping (`rvest`) | one tournament site, or one school | `travel data.Rmd`, `other school stats.Rmd` |
+| Geoapify geocoding and OSRM routing | https://www.geoapify.com / https://project-osrm.org | REST API (`httr2`) | one address, or one route | `travel data.Rmd` |
+| Tournament and bracket articles (CBS Sports, Sports Illustrated, Bleacher Report, The Ringer, Fox Sports) | listed in `data/expert_articles.csv` | Web scraping (`rvest`) | one article | `Expert Advice.Rmd` |
+| OpenAI model through `ellmer` (structured output) | https://ellmer.tidyverse.org | LLM extraction from text | one passage or one school name | `travel data.Rmd`, `other school stats.Rmd` |
 
 The LLM extraction does two jobs. It reads the host city and arena of each tournament game out of the Wikipedia text, and it expands abbreviated school names so they can be matched to College Scorecard. Every match carries a confidence label and a note so weak ones can be reviewed by hand.
+
+### What we acquired ourselves and what we reused
+
+The Kaggle files (tournament results, seeds, season box scores, coach history) are a published competition dataset and give the game list and 34 of the 72 statistics (season results, box score and four factors, form and schedule, coach tenure). The other 38 statistics come from sources we collected and matched ourselves: 15 Torvik ratings (`toRvik` API wrapper), 16 player statistics and 2 missing-player measures (`cbbdata` API), travel distance (Wikipedia scraping, LLM extraction of host cities, Geoapify geocoding and OSRM routing) and 4 school facts (College Scorecard API, with LLM-assisted name matching). The 99 expert articles were also scraped by us. Kaggle only supplies the list of games and identifiers that everything else is joined onto.
+
+Expert article list: the 99 article URLs in `data/expert_articles.csv` were collected by hand from web searches for each tournament's bracket and upset advice (CBS Sports, Sports Illustrated, Bleacher Report, The Ringer, Fox Sports) and are the only manually compiled input. `Expert Advice.Rmd` reads that list, scrapes each page and counts the keywords.
 
 ## Pipeline
 
 | Step | File | What it does |
 |---|---|---|
-| 1. Acquire | `01 Basketball Stats.Rmd`, `player_stats.Rmd`, `school_stats.Rmd`, `02 Other Stats.Rmd`, `02_venue_travel_chunks.Rmd`, `02_coach_chunk.Rmd`, `form_schedule_stats.Rmd`, `expert_keywords.Rmd` | Pulls each source and saves the raw result to `data/`. Downloads are cached (`data/kaggle/`, `data/torvik_cache/`, `data/geocode_cache.csv`) so a rerun does not hit a site or bill an API twice. |
+| 1. Acquire | `01 Basketball Stats.Rmd`, `season stats.Rmd`, `other school stats.Rmd`, `Player Stats.Rmd`, `travel data.Rmd`, `Expert Advice.Rmd` | Pulls each source and saves the raw result to `data/`. Downloads are cached (`data/kaggle/`, `data/torvik_cache/`, `data/geocode_cache.csv`) so a rerun does not hit a site or bill an API twice. |
 | 2. Clean and transform | same files as step 1 | Converts seeds like `W01` or `X12a` into numbers, defines the upset, builds team-season and team-game statistics, standardizes names across sources with a crosswalk, geocodes venues and schools, and computes travel miles. |
-| 3. Merge | `stat_significance.Rmd` | Joins everything on `Season + TeamID`, `GameID + TeamID` and `TeamID`, then reshapes to one row per underdog game with underdog (`U_`), favorite (`F_`) and disparity (`D_` = underdog minus favorite) versions of each stat. Writes `data/final_dataset.csv`. |
-| 4. Validate and summarize | `stat_significance.Rmd` | Checks the join keys and the final dataset against the rules below, writes `data/stat_coverage.csv` (percent coverage and nulls for every column), and tests all 216 stat versions with a Benjamini-Hochberg correction. |
+| 3. Merge | `Stat Significance.Rmd` | Joins everything on `Season + TeamID`, `GameID + TeamID` and `TeamID`, then reshapes to one row per underdog game with underdog (`U_`), favorite (`F_`) and disparity (`D_` = underdog minus favorite) versions of each stat. Writes `data/final_dataset.csv`. |
+| 4. Validate and summarize | `Stat Significance.Rmd` | Checks the join keys and the final dataset against the rules below, writes `data/validation_summary.csv` and `data/validation_violations.csv`, writes `data/stat_coverage.csv` (percent coverage and nulls for every column), and tests all 216 stat versions with a Benjamini-Hochberg correction. |
 
 Raw downloads and cached pulls stay in `data/kaggle/`, `data/torvik_cache/` and the per-source CSVs in `data/`. The cleaned and merged files are `data/final_dataset.csv` and `data/stat_coverage.csv`.
 
 ## How to Reproduce
 
-R version: [4.x.x]. Packages: `tidyverse`, `lubridate`, `janitor`, `toRvik`, `cbbdata`, `rvest`, `httr2`, `ellmer`. Each file has a setup chunk that installs what it needs.
+R version: [FILL IN: run `R.version.string` in the console and paste the result, for example 4.4.1]. Packages: `tidyverse`, `lubridate`, `janitor`, `toRvik`, `cbbdata`, `rvest`, `httr2`, `ellmer`. Each file has a setup chunk that installs what it needs.
 
-`CBD_USER` and `CBD_PW` come from a free `cbbdata` account, the Scorecard key is free from https://api.data.gov/signup/, and the Geoapify key is free. Without `GEOAPIFY_API_KEY` the travel file falls back to OpenStreetMap's Nominatim (no key, but slower).
+API keys are read from a local `.Renviron` file with `Sys.getenv()`. The file is listed in `.gitignore` and is not in this repository. Create it in the project folder with these variable names (values are your own keys):
 
-Knit the files in this order. The refresh switches near the top of each file are `FALSE` by default, so saved CSVs are reused:
+| Variable | Used by | Where to get it |
+|---|---|---|
+| `CBD_USER`, `CBD_PW` | `Player Stats.Rmd` | free `cbbdata` account |
+| `COLLEGE_SCORECARD_API_KEY` | `other school stats.Rmd` | https://api.data.gov/signup/ (free) |
+| `OPENAI_API_KEY` | `other school stats.Rmd`, `travel data.Rmd` (via `ellmer`) | OpenAI account |
+| `GEOAPIFY_API_KEY` | `travel data.Rmd` | free Geoapify key; without it the file falls back to OpenStreetMap Nominatim |
+| `GOOGLE_MAPS_API_KEY` | `travel data.Rmd` (optional) | only used if set and Geoapify is not |
 
-1. `01 Basketball Stats.Rmd` (writes the tournament games, the upset list, season and box-score stats and Torvik ratings that later files read)
-2. `player_stats.Rmd`, `school_stats.Rmd`, `02_coach_chunk.Rmd`, `form_schedule_stats.Rmd` (any order)
-3. `02 Other Stats.Rmd` and `02_venue_travel_chunks.Rmd` (venues, geocoding, travel miles)
-4. `expert_keywords.Rmd` (expert concepts)
-5. `stat_significance.Rmd` (merge, validation and significance tests)
+Restart R after editing `.Renviron`. The refresh switches near the top of each file are `FALSE` by default, so the saved CSVs in `data/` are reused and no key is needed to rerun the merge.
+
+Knit the files in this order:
+
+1. `01 Basketball Stats.Rmd` (tournament games, the upset list, season and box-score stats and Torvik ratings that later files read)
+2. `season stats.Rmd`, `other school stats.Rmd` (form and schedule, coach tenure, school facts), `Player Stats.Rmd`, `travel data.Rmd` (any order after step 1)
+3. `Expert Advice.Rmd` (reads `data/expert_articles.csv`)
+4. `Stat Significance.Rmd` (merge, validation and significance tests)
+
+`UpsetsbySchoolSize.Rmd`, `Upsets_by_Year.Rmd`, `BenchDepth.Rmd` and `TravelDistanceCorrelation.Rmd` build the chart files used in Tableau and are not needed for the final dataset.
 
 ## The Final Dataset
 
@@ -74,7 +91,7 @@ File: `data/final_dataset.csv`
 
 One row is: one tournament underdog game (a game where the seeds differ by 5 or more, First Four excluded), 1985 to 2025.
 
-Rows and columns: 1,548 rows and 229 columns (13 identifier columns plus 72 statistics, each in an underdog, favorite and disparity version).
+Rows and columns: 1,548 rows and 233 columns (17 identifier columns plus 72 statistics, each in an underdog, favorite and disparity version).
 
 | Column | Type | Description | Source |
 |---|---|---|---|
@@ -87,6 +104,8 @@ Rows and columns: 1,548 rows and 229 columns (13 identifier columns plus 72 stat
 | `UnderdogWon` | 0/1 | 1 if the underdog won (an upset) | derived |
 | `Outcome` | text | "Upset win" or "Upset loss" | derived |
 | `UID`, `FID` | integer | Team IDs of the underdog and the favorite | Kaggle |
+| `UnderdogConf`, `FavoriteConf` | text | Conference code of each team that season (from 2001) | Kaggle conference tournament games |
+| `UnderdogConfName`, `FavoriteConfName` | text | Readable conference name | derived |
 | `U_*`, `F_*`, `D_*` Season results | numeric | Wins, losses, win %, points for and against, average margin | Kaggle regular season |
 | Box score and four factors | numeric | Shooting, rebounding, turnovers, free throws and the four factors (from 2003) | Kaggle detailed results |
 | Player stats | numeric | Star power, depth and roster production measures (from 2008) | `cbbdata` |
@@ -117,23 +136,23 @@ Coverage differs a lot by statistic because each source starts in a different ye
 - **Sources that start in different years.** Missing values follow the date range and are not random: Torvik ratings run only 2008 to 2023, box scores start in 2003, player data in 2008 and travel in 2010. Nothing is imputed. Every test uses only the games that have that statistic, and coverage is reported next to each result.
 - **Torvik pulls for 2024 and 2025 failed** because the files are not in the `toRvik` data repository. They are logged as failed and skipped so they are picked up if the repository is updated.
 - **Games without a location.** Tournament sites were extracted from Wikipedia text by an LLM. 170 venue rows were collected for 2010 to 2025, 256 addresses were geocoded, and 23% of the 2,002 team-games could only be geocoded to the city level, which is recorded in a precision column.
-- **Expert articles.** 99 article URLs were collected and 87 had readable text. The rest are excluded from the keyword counts. Articles with no readable date are kept but flagged so they can be checked by hand.
+- **Expert articles.** 99 article URLs were collected by hand (`data/expert_articles.csv`) and 87 had readable text. The rest are excluded from the keyword counts. Articles with no readable date are kept but flagged so they can be checked by hand.
 - **Join keys.** `GameID`, `Season + TeamID` and `TeamID` are checked for uniqueness with `stopifnot()` before every join, so a join cannot silently repeat games.
 
 ## Validation Table
 
-The observations that break an expected rule (impossible values, duplicates, invalid labels or codes, failed joins). Produced in `stat_significance.Rmd`.
+The observations that break an expected rule (impossible values, duplicates, invalid labels or codes, failed joins). Produced in the validation chunk of `Stat Significance.Rmd`, which writes the counts to `data/validation_summary.csv` and every breaking row to `data/validation_violations.csv`.
 
 | Rule | Rows that break it | What we did |
 |---|---|---|
-| `GameID` is unique | 0 | Join keys are asserted unique with `stopifnot()` before each join |
-| Seed gap is 5 or more and equals `USeed - FSeed` | 0 | The upset filter is applied once and the gap is recomputed and checked |
-| Seeds are between 1 and 16 | 0 | Seed strings are parsed to numbers and checked |
-| `UnderdogWon` is 0 or 1 and agrees with `Outcome` | 0 | Both are derived from the same winner and loser columns |
-| Underdog and favorite are different teams (`UID` is not `FID`) | 0 | None needed |
-| Season is 1985 to 2025 and has no 2020 games | 0 | The cancelled 2020 tournament is simply absent |
-| Percentages (win %, field goal %, acceptance rate) are between 0 and 1 | 0 | None needed |
-| Miles and missing minutes are not negative | 0 | None needed |
+| `GameID` is unique | 0 | Checked in the validation chunk and asserted with `stopifnot()` before each join |
+| Seed gap is 5 or more and equals `USeed - FSeed` | 0 | Checked in the validation chunk |
+| Seeds are between 1 and 16 | 0 | Checked in the validation chunk |
+| `UnderdogWon` is 0 or 1 and agrees with `Outcome` | 0 | Checked in the validation chunk |
+| Underdog and favorite are different teams (`UID` is not `FID`) | 0 | Checked in the validation chunk |
+| Season is 1985 to 2025 and has no 2020 games | 0 | Checked in the validation chunk |
+| Percentages (win %, shooting %, minute shares, acceptance rate) are between 0 and 1 | 0 | Checked in the validation chunk |
+| Miles and missing minutes are not negative | 0 | Checked in the validation chunk |
 | Torvik and school names without a match | 86 Torvik names needed a manual match, 39 schools flagged | Hand-built crosswalk and review file (see Data Issues) |
 | Statistics with no values for a game | Varies by column, see `data/stat_coverage.csv` | Left as null and excluded from that stat's test |
 
